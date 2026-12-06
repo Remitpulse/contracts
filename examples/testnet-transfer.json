@@ -1,0 +1,8 @@
+{
+  "network": "stellar-testnet",
+  "hash": "14dce4555b6f2e1b212460ae883a68a24e8f15a93c33389f6c6135a2de09c717",
+  "direction": "inbound",
+  "stroops": "10000001",
+  "counterparty": "GA3FUCEAQB7I2X27HVWYRXMERY73JYFPUFYMZA43FPONGN7OF2UIVUT2",
+  "treasury": "GD275ARTZLOAHR5A6JOPAFI6O22K5VIE4YD6SEJFNRSTPBBIC6HPMNNY"
+}

@@ -1,0 +1,9 @@
+{
+  "event": "football-data:123",
+  "state": "Won",
+  "selection": 0,
+  "score": "2–1",
+  "price": 235,
+  "stake": "10000001",
+  "payout": "23500002"
+}
