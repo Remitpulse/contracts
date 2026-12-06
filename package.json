@@ -9,9 +9,15 @@
     "treasury": "node treasury/cli.mjs",
     "test": "node --test treasury/*.test.mjs fairness/*.test.mjs",
     "fairness:verify": "node fairness/cli.mjs",
-    "treasury:audit": "node treasury/audit-cli.mjs"
+    "treasury:audit": "node treasury/audit-cli.mjs",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.4.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0"
   }
 }
