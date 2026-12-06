@@ -31,6 +31,9 @@ reject the same malformed inputs.
 
 ## Dice receipt
 
+Dice receipts come from the RemitPulse Stellar Testnet casino demo. Stakes and
+payouts are simulated Testnet balances. Other apps can issue the same format.
+
 A commit-reveal round. The operator publishes `commitment` before the player
 picks `clientSeed`, and reveals `serverSeed` afterwards. Anyone holding the
 receipt can recompute the roll and the payout.
@@ -104,6 +107,9 @@ npm run fairness:verify -- receipt.json <commitment saved before the wager>
 ```
 
 ## Sports ticket
+
+Sports tickets come from the RemitPulse Stellar Testnet sportsbook demo, with
+simulated Testnet stakes and payouts. Other apps can issue the same format.
 
 A settled fixed-odds ticket. The verifier recomputes the payout from the
 odds, the stake and the settled state.

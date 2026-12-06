@@ -22,6 +22,13 @@ can use it. The input formats are plain JSON with
 > offline transaction-envelope inspection, ledger-snapshot audits and
 > fairness receipt verifiers.
 
+## Origin
+
+Built for [RemitPulse](https://github.com/Remitpulse/backend), a Stellar
+Testnet casino and sportsbook demo, and usable on its own by any Stellar app.
+RemitPulse runs only on Testnet with simulated balances. Neither it nor this
+toolkit handles real funds.
+
 **What it is not:** a wallet or a signer. It never needs a secret key, never
 submits a transaction, and never writes to a ledger. Everything runs on
 **Stellar Testnet** only.
@@ -170,6 +177,11 @@ reproduced the backup. Compare snapshots from the same cutoff.
 [Expected tables](docs/receipt-schema.md#ledger-snapshot-sqlite).
 
 ## Fairness receipts
+
+The Dice receipts and sports tickets these commands check come from the
+RemitPulse Stellar Testnet demo, where every stake and payout is a simulated
+Testnet balance. Any other app that issues the
+[documented formats](docs/receipt-schema.md) can be checked the same way.
 
 ### Dice (commit-reveal)
 
