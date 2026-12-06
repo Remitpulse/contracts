@@ -1,0 +1,32 @@
+name: Feature request
+description: Propose a new check, command or input format.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What should be verifiable that is not today?
+      description: Describe the record or Stellar activity and who needs to check it.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed command or change
+      description: Arguments, input format and the output or exit status that would mean "verified".
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: How could it be tested?
+      description: Public Testnet data or a synthetic example that a test could use with a mocked Horizon.
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: The check is read-only. It does not sign, submit or move funds.
+          required: true
+        - label: It works on Stellar Testnet without Mainnet credentials.
+          required: true

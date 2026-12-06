@@ -1,0 +1,55 @@
+name: Bug report
+description: A command gave a wrong result, crashed, or accepted input it should reject.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use public Testnet data or synthetic records only. Never paste secret keys
+        (`S...`), signed envelopes for funded accounts, or private ledger exports.
+        For security issues, follow SECURITY.md instead of opening an issue.
+  - type: dropdown
+    id: command
+    attributes:
+      label: Command
+      options:
+        - treasury balance
+        - treasury reconcile
+        - treasury status
+        - treasury receipt / receipt-file
+        - treasury reconcile-file
+        - treasury envelope
+        - treasury:audit
+        - fairness:verify (dice)
+        - fairness:verify --sports
+        - fairness:verify --football-source
+        - Other / not sure
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Command line and input
+      description: The exact command and, for file inputs, a minimal synthetic file that reproduces the problem.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Full output, including the exit status (`echo $?`).
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit and Node.js version
+      placeholder: "git rev-parse --short HEAD; node --version"
