@@ -7,10 +7,10 @@
   },
   "scripts": {
     "treasury": "node treasury/cli.mjs",
-    "test": "node --test treasury/*.test.mjs fairness/*.test.mjs",
-    "fairness:verify": "node fairness/cli.mjs",
     "treasury:audit": "node treasury/audit-cli.mjs",
-    "lint": "eslint ."
+    "fairness:verify": "node fairness/cli.mjs",
+    "lint": "eslint .",
+    "test": "node --test \"treasury/*.test.mjs\" \"fairness/*.test.mjs\" \"test/*.test.mjs\""
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.4.0"
