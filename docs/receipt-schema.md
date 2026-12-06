@@ -200,5 +200,5 @@ transaction hash:
 | `Failed Testnet withdrawal released` | + the reserved amount, returned |
 
 Other kinds (for example in-app grants) are ignored when balances are
-reconciled. [`docs/ARCHITECTURE.md`](ARCHITECTURE.md#treasuryaudit) lists
+reconciled. [`docs/ARCHITECTURE.md`](ARCHITECTURE.md#treasuryaudit-ledgersqlite-restoredsqlite) lists
 the invariants the audit checks.

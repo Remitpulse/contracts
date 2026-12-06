@@ -1,173 +1,240 @@
-# RemitPulse Stellar Testnet treasury
+# Stellar treasury and receipt verification toolkit
 
-This repository contains read-only tools for verifying native XLM wallet activity. The casino and sportsbook settle simulated balances in the [backend ledger](https://github.com/Remitpulse/backend/tree/stellar-casino-milestone). Native deposits and withdrawals use Stellar Classic payment operations.
+[![CI](https://github.com/Remitpulse/contracts/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Remitpulse/contracts/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Node.js 24+](https://img.shields.io/badge/node-%E2%89%A524-339933)
+![Network: Stellar Testnet](https://img.shields.io/badge/network-Stellar%20Testnet-7d00ff)
 
-## What this toolkit verifies
+Command-line checks that let anyone confirm what a Stellar app says it did
+with its money. Give the toolkit a treasury address, a transaction hash, an
+operator export or a game receipt. It checks each claim against Horizon or
+recomputes it from the record, in exact integer stroops, and exits non-zero
+on any mismatch.
+
+It is independent of any one app. Any Stellar project that keeps a native XLM
+treasury, records deposits and withdrawals, or issues provably fair receipts
+can use it. The input formats are plain JSON with
+[published schemas](docs/receipt-schema.md).
+
+> **No smart contracts in this repository.** Despite the repository name,
+> there are no Soroban contracts here. This repository holds off-chain
+> verification tooling: Stellar Classic payment checks against Horizon,
+> offline transaction-envelope inspection, ledger-snapshot audits and
+> fairness receipt verifiers.
+
+**What it is not:** a wallet or a signer. It never needs a secret key, never
+submits a transaction, and never writes to a ledger. Everything runs on
+**Stellar Testnet** only.
+
+## What it verifies
 
 ```mermaid
 flowchart LR
-    UI["Wallet or operator export"] --> CLI["Treasury verification CLI"]
-    CLI --> Horizon["Stellar Testnet Horizon"]
-    DB["SQLite backup or restore"] --> Audit["Read-only ledger audit"]
-    Proof["Dice or sports receipt"] --> Fairness["Independent receipt verifier"]
-    Fairness --> Feed["Optional football data provider"]
+    Export["Treasury address,<br/>tx hash or operator export"] --> Treasury["treasury CLI"]
+    Treasury --> Horizon["Stellar Testnet Horizon"]
+    Envelope["Signed envelope (XDR)"] --> Treasury
+    DB["SQLite ledger snapshot<br/>(backup and restore)"] --> Audit["treasury:audit"]
+    Receipt["Dice receipt or<br/>sports ticket"] --> Fairness["fairness:verify"]
+    Fairness -. "optional" .-> Feed["football-data.org"]
 ```
 
-| Command | Input | Checks |
-| --- | --- | --- |
-| `treasury -- balance` | Treasury G-address | Native Testnet XLM balance |
-| `treasury -- status` | Transaction hash | Confirmed, failed, or absent Horizon receipt |
-| `treasury -- receipt`, `receipt-file` | Hash or operator transfer record, plus treasury address | One successful native XLM payment and optional recorded details |
-| `treasury -- reconcile`, `reconcile-file` | Treasury and liability amount, or operator summary JSON | Exact difference in stroops |
-| `treasury -- envelope` | Local signed envelope and recorded hash | Testnet hash, expiry, and signature count |
-| `treasury:audit` | One SQLite file or a backup and restored copy | Ledger integrity, balance consistency, transfer records, and pending signatures |
-| `fairness:verify` | Dice receipt or sports ticket JSON | Dice commitment and payout, or sports outcome and payout checks |
+| Command | Input | Checks | Network |
+| --- | --- | --- | --- |
+| `treasury -- balance` | Treasury G-address | Native XLM balance in exact stroops | Horizon |
+| `treasury -- reconcile` | Treasury G-address and liabilities | Signed difference between treasury and liabilities | Horizon |
+| `treasury -- status` | Transaction hash | `confirmed`, `failed` or `not-found`; outages are errors, never `not-found` | Horizon |
+| `treasury -- receipt`, `receipt-file` | Hash or transfer record, plus treasury address | Exactly one successful native XLM payment, optionally with exact direction, amount and counterparty | Horizon |
+| `treasury -- reconcile-file` | Reconciliation summary JSON, optional SQLite snapshot | `available + reserved = liabilities`, the treasury difference, and the totals against the snapshot | offline |
+| `treasury -- envelope` | Signed XDR file and recorded hash | Testnet hash match, expiry and signature count | offline |
+| `treasury:audit` | One SQLite snapshot, or a backup and its restore | Integrity, balance and reservation invariants, pending envelope signatures, identical restore | offline |
+| `fairness:verify` | Dice receipt JSON | Commit-reveal seed check, derived roll and payout | offline |
+| `fairness:verify --sports` | Sports ticket JSON | Payout arithmetic and score consistency | offline |
+| `fairness:verify --football-source` | Provider football ticket JSON | The above, plus the provider's current regulation-time result | football-data.org |
 
-This checkout uses Stellar Classic payment records and local verification tools. The application backend handles signing, submission, and ledger changes.
+Every command has a ready-made input in [`examples/`](examples/README.md).
 
-## Install and test
+## Quick start
 
-Use Node.js 24.
+Requires Node.js 24 or later.
 
 ```sh
 npm ci
 npm test
-```
 
-## Run the treasury CLI on its own
-
-The treasury commands run from this checkout with Node.js and the dependencies
-installed above. They have no runtime dependency on the RemitPulse frontend
-or backend. To verify a synthetic reconciliation snapshot offline, run:
-
-```sh
+# Offline checks against the bundled examples
 npm run treasury -- reconcile-file examples/testnet-reconciliation.json
+npm run fairness:verify -- examples/dice-receipt.json
+node examples/build-ledger.mjs && npm run treasury:audit -- examples/testnet-ledger.sqlite
+
+# Live Testnet check: create a fresh payment between two throwaway accounts, then verify it
+node examples/create-testnet-payment.mjs > examples/testnet-transfer.json
 ```
 
-The result reports `25000000` stroops in liabilities and
-`treasuryCompared: true`. The sample contains illustrative amounts.
-For a native XLM receipt, use the command below with a public Testnet
-transaction hash and one of its payment addresses.
+The last command prints the exact `balance`, `status` and `receipt` commands
+to run against the new payment.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and pull request guidance.
+Results are JSON on stdout and exit status 0. Failures print a reason on
+stderr and exit 1, so the commands can gate scripts and CI jobs.
 
-## Verify treasury activity
+## Treasury checks
 
-Run `npm run treasury -- balance <treasury G-address>` to read the treasury balance. Run `npm run treasury -- receipt <transaction hash> <treasury G-address>` to verify a wallet payment.
-
-The receipt command requires a successful transaction with one native XLM payment involving the treasury. It reports the transaction hash, ledger, payment direction, exact XLM and integer stroops. The endpoint is fixed to Stellar Testnet. Use public addresses and transaction hashes. Keep signing secrets in the backend configuration.
-
-## Verify a Dice receipt
-
-Before wagering, expand **Pre-wager Dice proof** and select **Show next roll
-commitment**. Save the 64-character value. After the roll, open Activity,
-expand **Dice proof**, and select **Download receipt** under **Proof data**.
-To verify the file offline, run:
+### Balance and liabilities
 
 ```sh
-npm run fairness:verify -- dice-receipt.json
+npm run treasury -- balance <treasury G-address>
+npm run treasury -- reconcile <treasury G-address> <liabilities in stroops>
 ```
 
-The verifier recomputes the commitment from the revealed server seed, derives
-the roll from both seeds, and calculates the payout using integer stroops.
-To check that the commitment was present before the wager, compare the receipt
-commitment with the value captured before submitting the client seed. Pass that
-value as a second argument to make the command check it. The Activity proof
-can also compare the saved commitment directly in the browser.
+`reconcile` reports `grossDifference`, the treasury balance minus recorded
+liabilities. A negative value means the treasury holds less than it owes.
 
-### Check an operator transfer record
-
-Download a pending deposit or withdrawal record in the operator dashboard.
-Check it against the Testnet treasury address configured for that deployment.
+### Transfer status
 
 ```sh
-npm run treasury -- receipt-file testnet-transfer.json G_TREASURY_ADDRESS
+npm run treasury -- status <transaction hash>
 ```
 
-The check requires one successful native XLM payment in the recorded direction,
-to or from the recorded wallet, for the exact number of stroops. A transaction
-that has not appeared on Horizon cannot be verified by this command.
+- `confirmed`: Horizon recorded the transaction as successful. Match its
+  direction, counterparty and amount with `receipt` before settling it.
+- `failed`: Horizon recorded an unsuccessful transaction. A failed deposit can
+  be closed without credit, and a failed withdrawal's reserve can be returned.
+- `not-found`: Horizon has no record of the hash. Leave the transfer pending
+  while you check its validity window and the network. This status alone does
+  not justify releasing a reserve. A Horizon outage is reported as an error,
+  never as `not-found`.
 
-### Compare a backup with a restored ledger
-
-After restoring a backend snapshot to an isolated directory, run the read-only
-audit against both files with Node 24.
+### Payment receipts
 
 ```sh
-npm run treasury:audit -- /secure-backups/source.sqlite /secure-backups/restore-drill/ledger.sqlite
+npm run treasury -- receipt <hash> <treasury G-address>
+npm run treasury -- receipt <hash> <treasury G-address> <inbound|outbound> <stroops> <counterparty G-address>
+npm run treasury -- receipt-file <transfer-record.json> <treasury G-address>
 ```
 
-The command checks SQLite integrity, individual Testnet balances, and pending
-transfer hashes, owners, amounts, and signed envelopes. It checks pending
-envelopes for a valid signature from the transaction source and a single
-native XLM payment matching the amount and player wallet. It also reconciles
-each Testnet balance against
-credited deposits, withdrawal reservations, and released reserves. It prints
-aggregate liability totals and returns a failure status on a mismatch. Omitting the second path reports a single
-snapshot. Compare the backup and restored copy from the same cutoff.
+The transaction must be successful and contain exactly one operation: a native
+XLM payment to or from the treasury. The output gives the hash, the ledger,
+the direction, the XLM amount and the exact stroops. With the expected fields
+on the command line, or with a
+[transfer record](docs/receipt-schema.md#transfer-record) file, the payment
+must also match the direction, amount and counterparty exactly. A transaction
+that Horizon has not indexed yet cannot be verified.
 
-The audit rejects deposits marked both failed and credited, signed
-envelopes without deposit records, and reservations without withdrawals.
-A closed withdrawal must have exactly one terminal entry. Confirmation
-records zero stroops because the funds were reserved earlier. A failed
-withdrawal must return exactly the amount originally reserved.
-
-### Interpret pending transfer status
+### Reconciliation summaries
 
 ```sh
-npm run treasury -- status TRANSACTION_HASH
+npm run treasury -- reconcile-file <summary.json> [ledger.sqlite]
 ```
 
-- `confirmed` means Horizon recorded the transaction as successful. Match the
-  direction, counterparty, and exact amount with `receipt-file` before
-  reconciling the operator queue.
-- `failed` means Horizon recorded an unsuccessful transaction. The operator
-  can close a failed deposit without credit or return a failed withdrawal's
-  reserve.
-- `not-found` means Horizon has no record for that hash. Leave the transfer
-  pending while checking its validity window and the network. This status alone
-  is insufficient to release a reserve.
+This recomputes liabilities and the recorded treasury difference in integer
+stroops, offline. If the exporting system could not reach Horizon, the summary
+carries a `null` treasury balance and the result reports
+`treasuryCompared: false`. Pass a SQLite snapshot from the same cutoff to
+check that its available, reserved and liability totals match the summary.
+[Format](docs/receipt-schema.md#reconciliation-summary).
 
-### Check a settled sports ticket
+### Signed envelopes
 
 ```sh
-npm run fairness:verify -- --sports sports-ticket.json
+npm run treasury -- envelope <envelope.xdr> <recorded transaction hash>
 ```
 
-The check recalculates the simulated XLM payout from the quoted odds, stake and
-ticket status. Independently compare the ticket status with the match result.
+Run this on the host that holds the restricted envelope files. It checks that
+the envelope hashes to the recorded Testnet transaction, and prints its
+deadline and signature count. It does not submit the envelope. The signature
+count alone does not prove the signatures are valid; `treasury:audit`
+verifies them.
 
-With a football-data.org token set in `CASINO_FOOTBALL_DATA_TOKEN`, compare
-a provider football ticket with the provider's current regulation result:
+### Ledger snapshot audit
 
 ```sh
-npm run fairness:verify -- --football-source sports-ticket.json
+npm run treasury:audit -- <ledger.sqlite>
+npm run treasury:audit -- <backup.sqlite> <restored.sqlite>
 ```
 
-This mode queries the match by ID. A provider correction may cause an older
-ticket to differ from the current score.
+This opens the snapshot read-only and checks:
 
-### Inspect a stored envelope offline
+- SQLite integrity, and each account's balance against its deposit,
+  reservation and release entries;
+- that every withdrawal has exactly one reservation and at most one terminal
+  outcome. A confirmation records 0 stroops, because the funds were reserved
+  earlier; a failure returns exactly the reserved amount;
+- that no deposit is both failed and credited, no signed envelope lacks its
+  deposit, and no reservation lacks its withdrawal;
+- that every pending envelope is validly signed by its transaction source and
+  holds a single native XLM payment of the recorded amount, to or from the
+  recorded wallet.
 
-Run the envelope check on the host that holds the restricted recovery files:
+It prints aggregate totals and fingerprints, and exits 1 on any discrepancy.
+With two paths, both audits must be identical, which proves that a restore
+reproduced the backup. Compare snapshots from the same cutoff.
+[Expected tables](docs/receipt-schema.md#ledger-snapshot-sqlite).
+
+## Fairness receipts
+
+### Dice (commit-reveal)
 
 ```sh
-npm run treasury -- envelope /secure-recovery/transfer.xdr TRANSACTION_HASH
+npm run fairness:verify -- <dice-receipt.json> [commitment saved before the wager]
 ```
 
-It verifies that the envelope hashes to the recorded transaction on Testnet
-and prints its deadline and signature count. The command does not submit the
-envelope, and the signature count does not establish that the signatures are
-valid.
+The verifier checks that the revealed server seed hashes to the commitment,
+derives the roll from both seeds with HMAC-SHA256, and recomputes the payout
+in integer stroops. The receipt alone cannot show that the commitment was
+published before the player chose a seed. To check that, pass the commitment
+you saved beforehand as the second argument. The
+[receipt format and roll algorithm](docs/receipt-schema.md#dice-receipt) are
+specified so that any app can issue compatible receipts.
 
-### Verify a downloaded reconciliation summary
+### Sports tickets
 
 ```sh
-npm run treasury -- reconcile-file testnet-reconciliation.json
+npm run fairness:verify -- --sports <ticket.json>
+FOOTBALL_DATA_TOKEN=… npm run fairness:verify -- --football-source <ticket.json>
 ```
 
-This offline check recomputes liabilities and the recorded treasury
-difference in integer stroops. If Horizon was unavailable, the result reports
-that no treasury comparison could be made. Pass an optional SQLite snapshot
-from the same cutoff to compare its available, reserved, and liability totals
-with the summary.
+`--sports` recomputes the payout from the quoted odds, the stake and the
+settled state. For provider football tickets it also checks that the state
+agrees with the selection and the recorded score. `--football-source` also
+fetches the match from football-data.org and compares the regulation-time
+result. A provider correction may cause an older ticket to differ from the
+current score. `CASINO_FOOTBALL_DATA_TOKEN` is still accepted as a fallback.
+[Format](docs/receipt-schema.md#sports-ticket).
+
+## Example consumer: the RemitPulse Testnet demo
+
+The [RemitPulse demo](https://github.com/Remitpulse/backend) is one app that
+uses this toolkit. It is a Testnet-only casino and sportsbook that settles
+simulated balances in its own [backend ledger](https://github.com/Remitpulse/backend),
+and takes native XLM deposits and withdrawals as Stellar Classic payments.
+Its backend does all signing and submission. This repository only verifies
+the records it produces:
+
+- **Dice receipts.** Before wagering, expand **Pre-wager Dice proof** and
+  select **Show next roll commitment**, then save the value. After the roll,
+  open Activity, expand **Dice proof**, and select **Download receipt**. Run
+  `fairness:verify` on the downloaded file, passing the saved commitment as
+  the second argument.
+- **Transfers.** Download a pending deposit or withdrawal record from the
+  operator dashboard. Check it with `receipt-file` against the deployment's
+  Testnet treasury address.
+- **Reconciliation.** Check the dashboard's reconciliation export with
+  `reconcile-file`. Run `treasury:audit` on a backend snapshot after a
+  restore drill.
+
+Nothing in the toolkit depends on RemitPulse code. Another app can use it by
+emitting the [documented formats](docs/receipt-schema.md).
+
+## Project documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): module layout, how each check
+  works, and how to add a command.
+- [docs/receipt-schema.md](docs/receipt-schema.md): input formats and JSON
+  Schemas.
+- [examples/README.md](examples/README.md): an example input and the expected
+  output for every command.
+- [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md),
+  [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE). `LICENSES/` holds third-party license texts.
