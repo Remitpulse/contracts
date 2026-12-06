@@ -1,0 +1,12 @@
+# Maintainers are requested for review on every pull request.
+# See https://docs.github.com/articles/about-code-owners
+*                   @Mosimi25
+
+# Exact-amount and signature checks
+/treasury/          @Mosimi25
+/fairness/          @Mosimi25
+
+# CI, dependency and repository policy
+/.github/           @Mosimi25
+/package.json       @Mosimi25
+/package-lock.json  @Mosimi25

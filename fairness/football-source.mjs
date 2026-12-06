@@ -3,7 +3,7 @@ import { verifySportsPayout } from './sports.mjs'
 export async function verifyFootballSource(ticket, token, fetcher = fetch) {
   const id = /^football-data:([1-9][0-9]{0,14})$/.exec(ticket?.event ?? '')?.[1]
   if (!id || !verifySportsPayout(ticket)) throw new Error('Expected a settled provider football ticket.')
-  if (!token) throw new Error('Set CASINO_FOOTBALL_DATA_TOKEN before checking the provider.')
+  if (!token) throw new Error('Set FOOTBALL_DATA_TOKEN before checking the provider.')
   const response = await fetcher('https://api.football-data.org/v4/matches/' + id, {
     headers: { 'X-Auth-Token': token },
     signal: AbortSignal.timeout(6000),

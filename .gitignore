@@ -7,3 +7,7 @@
 __pycache__/
 
 node_modules/
+
+# Built from examples/testnet-ledger.sql
+examples/*.sqlite
+coverage/

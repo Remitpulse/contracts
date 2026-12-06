@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Remitpulse/contracts/blob/main/docs/schemas/reconciliation-summary.schema.json",
+  "title": "Reconciliation summary",
+  "description": "Liability totals at one cutoff, checked by `npm run treasury -- reconcile-file <file> [ledger.sqlite]`.",
+  "type": "object",
+  "$defs": {
+    "stroops": {
+      "description": "Non-negative integer stroops as a decimal string without leading zeros.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,29})$"
+    },
+    "count": { "type": "integer", "minimum": 0 }
+  },
+  "required": ["network", "availableStroops", "reservedStroops", "liabilitiesStroops", "treasuryStroops", "grossDifferenceStroops"],
+  "properties": {
+    "network": { "const": "stellar-testnet" },
+    "availableStroops": { "$ref": "#/$defs/stroops", "description": "Sum of spendable account balances." },
+    "reservedStroops": { "$ref": "#/$defs/stroops", "description": "Sum reserved for pending withdrawals." },
+    "liabilitiesStroops": { "$ref": "#/$defs/stroops", "description": "Must equal availableStroops + reservedStroops." },
+    "treasuryStroops": {
+      "description": "Treasury native balance, or null when Horizon was unavailable.",
+      "oneOf": [{ "$ref": "#/$defs/stroops" }, { "type": "null" }]
+    },
+    "grossDifferenceStroops": {
+      "description": "treasuryStroops − liabilitiesStroops, which may be negative. null exactly when treasuryStroops is null.",
+      "oneOf": [{ "type": "string", "pattern": "^(0|-?[1-9][0-9]{0,29})$" }, { "type": "null" }]
+    },
+    "ledgerChecks": {
+      "description": "Optional discrepancy counts, compared with the ledger audit when a SQLite snapshot is passed.",
+      "type": "object",
+      "required": ["mismatchedPlayers", "missingPlayers"],
+      "properties": {
+        "mismatchedPlayers": { "$ref": "#/$defs/count" },
+        "missingPlayers": { "$ref": "#/$defs/count" },
+        "reservationMismatches": { "$ref": "#/$defs/count" },
+        "depositCreditMismatches": { "$ref": "#/$defs/count" }
+      }
+    }
+  }
+}

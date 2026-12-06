@@ -37,3 +37,16 @@ test('compares discrepancy counts when the operator export includes ledger check
   assert.throws(() => compareLedgerSummary(checked, { ...ledger, balanceMismatches: 2 }), /balanceMismatches/)
   assert.throws(() => compareLedgerSummary(checked, { ...ledger, pendingReservationMismatches: 0 }), /reservationMismatches/)
 })
+
+test('requires stroop amounts as non-negative integer strings', () => {
+  for (const reservedStroops of [2, '-2', '2.0', '02', undefined]) {
+    assert.throws(() => verifyReconciliation({ ...summary, reservedStroops }), /non-negative integer stroop amount/)
+  }
+})
+
+test('compares optional deposit credit counts only when exported', () => {
+  const checks = { mismatchedPlayers: 0, missingPlayers: 0, depositCreditMismatches: 1 }
+  const ledger = { ...summary, balanceMismatches: 0, depositCreditMismatches: 1 }
+  assert.doesNotThrow(() => compareLedgerSummary({ ...summary, ledgerChecks: checks }, ledger))
+  assert.throws(() => compareLedgerSummary({ ...summary, ledgerChecks: checks }, { ...ledger, depositCreditMismatches: 0 }), /depositCreditMismatches/)
+})

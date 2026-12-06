@@ -1,14 +1,9 @@
-import { auditLedger } from './ledger-audit.mjs'
+import { runAudit } from './audit.mjs'
 
 try {
-  const [file, restored, ...extra] = process.argv.slice(2)
-  if (!file || extra.length) throw new Error('Usage: npm run treasury:audit -- <ledger.sqlite> [restored.sqlite]')
-  const source = auditLedger(file)
-  if (restored && JSON.stringify(source) !== JSON.stringify(auditLedger(restored))) {
-    throw new Error('The restored ledger does not match the source audit.')
-  }
-  console.log(JSON.stringify(restored ? { ...source, restoredMatches: true } : source, null, 2))
-  if (source.balanceMismatches || source.reservationMismatches || source.depositCreditMismatches || source.pendingWithoutPlayer || source.invalidPendingEnvelopes || source.withdrawalOutcomeMismatches || source.failedDepositMismatches || source.signedWithoutDeposit) {
+  const { result, discrepancies } = runAudit(process.argv.slice(2))
+  console.log(JSON.stringify(result, null, 2))
+  if (discrepancies) {
     console.error('The Testnet ledger contains reconciliation discrepancies.')
     process.exitCode = 1
   }

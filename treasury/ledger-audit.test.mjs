@@ -101,3 +101,21 @@ test('audits exact liabilities and can read snapshots from before the failed-dep
     rmSync(directory, { recursive: true, force: true })
   }
 })
+
+test('refuses to audit a snapshot that fails the SQLite integrity check', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'rp-ledger-corrupt-'))
+  const file = join(directory, 'corrupt.sqlite')
+  try {
+    // Rewrite the index definition so its stored entries no longer match the table.
+    const db = new DatabaseSync(file, { defensive: false })
+    db.exec(`CREATE TABLE player (id TEXT PRIMARY KEY, testnet INTEGER, wallet TEXT);
+      CREATE INDEX player_wallet ON player (wallet);
+      INSERT INTO player VALUES ('one', 1, 'a'), ('two', 2, 'b');
+      PRAGMA writable_schema = ON;
+      UPDATE sqlite_schema SET sql = 'CREATE INDEX player_wallet ON player (testnet)' WHERE name = 'player_wallet';`)
+    db.close()
+    assert.throws(() => auditLedger(file), /SQLite integrity check failed/)
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})

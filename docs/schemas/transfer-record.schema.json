@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Remitpulse/contracts/blob/main/docs/schemas/transfer-record.schema.json",
+  "title": "Treasury transfer record",
+  "description": "An expected native XLM payment, checked against Horizon by `npm run treasury -- receipt-file <file> <treasury G-address>`. Other fields are ignored.",
+  "type": "object",
+  "required": ["network", "hash", "direction", "stroops", "counterparty"],
+  "properties": {
+    "network": { "const": "stellar-testnet" },
+    "hash": {
+      "description": "Transaction hash, 64 lowercase hex characters.",
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "direction": {
+      "description": "inbound: counterparty paid the treasury. outbound: the treasury paid counterparty.",
+      "enum": ["inbound", "outbound"]
+    },
+    "stroops": {
+      "description": "Exact positive amount in integer stroops, at most 9223372036854775807.",
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,18}$"
+    },
+    "counterparty": {
+      "description": "The other account's public key (G-address).",
+      "type": "string",
+      "pattern": "^G[A-Z2-7]{55}$"
+    }
+  }
+}

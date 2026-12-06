@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Remitpulse/contracts/blob/main/SECURITY.md
+    about: Do not open a public issue for vulnerabilities. Follow SECURITY.md instead.
+  - name: Usage and input formats
+    url: https://github.com/Remitpulse/contracts/blob/main/examples/README.md
+    about: Example inputs and expected output for every command.
