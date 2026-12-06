@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Remitpulse/contracts/blob/main/docs/schemas/sports-ticket.schema.json",
+  "title": "Settled sports ticket",
+  "description": "Fixed-odds ticket verified by `npm run fairness:verify -- --sports <file>`, and against football-data.org by `--football-source` when event is a provider match.",
+  "type": "object",
+  "required": [
+    "state",
+    "price",
+    "stake",
+    "payout"
+  ],
+  "properties": {
+    "state": {
+      "enum": [
+        "Won",
+        "Lost",
+        "Void"
+      ]
+    },
+    "price": {
+      "description": "Decimal odds × 100, so 235 means 2.35.",
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 9007199254740991
+    },
+    "stake": {
+      "description": "Integer stroops as a decimal string, from 1 to 1000000000 (100 XLM).",
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,9}$"
+    },
+    "payout": {
+      "description": "Won: floor(stake × price / 100). Void: equal to stake. Lost: \"0\".",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "event": {
+      "description": "Optional event identifier. A value starting with \"football-data:\" marks a provider football ticket.",
+      "type": "string"
+    },
+    "selection": {
+      "description": "Provider tickets only: 0 home win, 1 draw, 2 away win.",
+      "enum": [
+        0,
+        1,
+        2
+      ]
+    },
+    "score": {
+      "description": "Provider tickets only: regulation-time score as home–away with an EN DASH (U+2013), or CANCELLED / AWARDED for a void ticket.",
+      "type": "string"
+    }
+  },
+  "if": {
+    "required": [
+      "event"
+    ],
+    "properties": {
+      "event": {
+        "type": "string",
+        "pattern": "^football-data:"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "selection",
+      "score"
+    ],
+    "properties": {
+      "event": {
+        "type": "string",
+        "pattern": "^football-data:[1-9][0-9]{0,14}$"
+      }
+    },
+    "anyOf": [
+      {
+        "properties": {
+          "state": {
+            "enum": [
+              "Won",
+              "Lost"
+            ]
+          },
+          "score": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,14})–(0|[1-9][0-9]{0,14})$"
+          }
+        }
+      },
+      {
+        "properties": {
+          "state": {
+            "const": "Void"
+          },
+          "score": {
+            "enum": [
+              "CANCELLED",
+              "AWARDED"
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Remitpulse/contracts/blob/main/docs/schemas/dice-receipt.schema.json",
+  "title": "Dice receipt (version 1)",
+  "description": "Commit-reveal Dice round verified by `npm run fairness:verify -- <file>`. See docs/receipt-schema.md for the derivation.",
+  "type": "object",
+  "required": ["version", "commitment", "serverSeed", "clientSeed", "target", "stake", "roll", "payout"],
+  "properties": {
+    "version": { "const": 1 },
+    "commitment": {
+      "description": "Lowercase hex SHA-256 of the 32 raw bytes of serverSeed, published before the client seed was chosen.",
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "serverSeed": {
+      "description": "32 bytes as lowercase hex, revealed after the round.",
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "clientSeed": {
+      "description": "32 bytes as lowercase hex, chosen by the player.",
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "target": {
+      "description": "The roll wins when it is below target × 100. Percent chance to win.",
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 98
+    },
+    "stake": {
+      "description": "Integer stroops as a decimal string, from 1 to 1000000000 (100 XLM).",
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,9}$"
+    },
+    "roll": {
+      "description": "Derived roll from 0 to 9999.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9999
+    },
+    "payout": {
+      "description": "floor(stake × 99 / target) for a win, otherwise \"0\". Integer stroops as a decimal string.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    }
+  }
+}
