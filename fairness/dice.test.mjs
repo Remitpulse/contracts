@@ -32,3 +32,13 @@ test('rejects out-of-range draws before deriving the roll', () => {
   assert.equal(verifyDiceReceipt(replay), true)
   assert.equal(verifyDiceReceipt({ ...replay, roll: 4592, payout: receipt.payout }), false)
 })
+
+test('rejects malformed receipts before hashing', () => {
+  for (const alteration of [
+    { version: 2 }, { serverSeed: 'AA'.repeat(32) }, { clientSeed: '42' }, { target: 1 }, { target: 99 },
+    { target: 50.5 }, { stake: 10000001 }, { stake: '0' }, { stake: '1000000001' },
+  ]) {
+    assert.equal(verifyDiceReceipt({ ...receipt, ...alteration }), false, JSON.stringify(alteration))
+  }
+  assert.equal(verifyDiceReceipt(null), false)
+})

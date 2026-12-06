@@ -10,7 +10,8 @@
     "treasury:audit": "node treasury/audit-cli.mjs",
     "fairness:verify": "node fairness/cli.mjs",
     "lint": "eslint .",
-    "test": "node --test \"treasury/*.test.mjs\" \"fairness/*.test.mjs\" \"test/*.test.mjs\""
+    "test": "node --test \"treasury/*.test.mjs\" \"fairness/*.test.mjs\" \"test/*.test.mjs\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"treasury/**\" --test-coverage-include=\"fairness/**\" --test-coverage-exclude=\"**/*.test.mjs\" --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=99 \"treasury/*.test.mjs\" \"fairness/*.test.mjs\" \"test/*.test.mjs\""
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.4.0"

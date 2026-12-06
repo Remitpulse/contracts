@@ -52,3 +52,42 @@ test('payment audit requires a valid signature from the transaction source', () 
   tx.sign(source)
   assert.equal(matchesPaymentEnvelope(tx.toXdr(), hash, '10000001', 'withdrawal', destination), true)
 })
+
+test('reports no expiry for unbounded envelopes and rejects fee-bump envelopes', () => {
+  const signer = Keypair.random()
+  const tx = new TransactionBuilder(new Account(signer.publicKey(), '0'), {
+    fee: '100', networkPassphrase: Networks.TESTNET,
+  }).setTimeout(0)
+    .addOperation(Operation.bumpSequence({ bumpTo: '5' })).build()
+  tx.sign(signer)
+  const hash = Buffer.from(tx.hash()).toString('hex')
+  assert.deepEqual(inspectEnvelope(tx.toXdr(), hash), { hash, expiresAt: null, signatures: 1 })
+
+  const feeBump = TransactionBuilder.buildFeeBumpTransaction(signer, '200', tx, Networks.TESTNET)
+  assert.throws(() => inspectEnvelope(feeBump.toXDR(), hash), /original Stellar transaction/)
+})
+
+test('payment audit checks the operation count, type, asset, amount and deposit source', () => {
+  const player = Keypair.random()
+  const treasury = Keypair.random().publicKey()
+  const envelope = (...operations) => {
+    const builder = new TransactionBuilder(new Account(player.publicKey(), '0'), {
+      fee: '100', networkPassphrase: Networks.TESTNET,
+    }).setTimeout(0)
+    for (const operation of operations) builder.addOperation(operation)
+    const tx = builder.build()
+    tx.sign(player)
+    return [tx.toXdr(), Buffer.from(tx.hash()).toString('hex')]
+  }
+  const pay = (options = {}) => Operation.payment({ destination: treasury, asset: Asset.native(), amount: '1', ...options })
+  const deposit = (xdr, hash, amount = '10000000', wallet = player.publicKey()) =>
+    matchesPaymentEnvelope(xdr, hash, amount, 'deposit', wallet)
+
+  assert.equal(deposit(...envelope(pay())), true)
+  assert.equal(deposit(...envelope(pay()), '10000000', treasury), false)
+  assert.equal(deposit(...envelope(pay()), '10000001'), false)
+  assert.equal(deposit(...envelope(pay({ source: treasury }))), false)
+  assert.equal(deposit(...envelope(pay(), pay())), false)
+  assert.equal(deposit(...envelope(Operation.bumpSequence({ bumpTo: '5' }))), false)
+  assert.equal(deposit(...envelope(pay({ asset: new Asset('USDC', treasury) }))), false)
+})

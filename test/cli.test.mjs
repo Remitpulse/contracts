@@ -71,3 +71,9 @@ test('fairness CLI asks for a provider token before any network request', () => 
   assert.equal(status, 1)
   assert.match(stderr, /Set FOOTBALL_DATA_TOKEN/)
 })
+
+test('treasury CLI validates live-command arguments before any Horizon request', () => {
+  const { status, stderr } = cli('treasury/cli.mjs', ['balance', 'not-an-address'])
+  assert.equal(status, 1)
+  assert.match(stderr, /Provide a Stellar G-address/)
+})
