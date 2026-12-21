@@ -165,7 +165,7 @@ To switch the apps at the same time, set on the backend `STELLAR_NETWORK=mainnet
 
 ## Attribution and license
 
-This repository builds on [AtriumMind’s contracts](https://github.com/AtriumMind/AtriumMind-contracts), credited to [bolu26](https://github.com/bolu26). The [Remitpulse import commit](https://github.com/Remitpulse/contracts/commit/fa3fdbfcc759d964a5afa604518dd6ec6d38e835) records the source replacement and rename. Later Remitpulse work includes the manual Testnet deployment workflow, published contract IDs, and evidence of the Vault Registry registration in the live app.
+This repository builds on [AtriumMind’s contracts](https://github.com/AtriumMind/AtriumMind-contracts). The [Remitpulse import commit](https://github.com/Remitpulse/contracts/commit/fa3fdbfcc759d964a5afa604518dd6ec6d38e835) records the source replacement and rename. Later Remitpulse work includes the manual Testnet deployment workflow, published contract IDs, and evidence of the Vault Registry registration in the live app.
 
-AtriumMind’s README declares MIT and credits bolu26. The [LICENSE](./LICENSE) preserves that attribution alongside the existing Remitpulse notice.
+This repository is distributed under the [MIT License](./LICENSE), which includes the AtriumMind and Remitpulse copyright notices.
 # Remitpulse Contracts — deployed on Stellar testnet
