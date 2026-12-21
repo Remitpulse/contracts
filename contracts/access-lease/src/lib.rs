@@ -7,17 +7,17 @@
 
 use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, String};
 
-const DAY:         u32 = 17_280; // ~5s/ledger × 17280 = 1 day
-const BUMP:        u32 = 90 * DAY;
+const DAY: u32 = 17_280; // ~5s/ledger × 17280 = 1 day
+const BUMP: u32 = 90 * DAY;
 const BUMP_THRESH: u32 = BUMP - DAY;
 
 #[contracttype]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Lease {
-    pub resource_id:      String,
-    pub buyer:            Address,
-    pub granted_at:       u32,
-    pub expires_at:       u32,
+    pub resource_id: String,
+    pub buyer: Address,
+    pub granted_at: u32,
+    pub expires_at: u32,
     pub duration_ledgers: u32,
 }
 
@@ -31,11 +31,11 @@ pub enum DataKey {
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 #[repr(u32)]
 pub enum Error {
-    NotAdmin        = 1,
-    LeaseNotFound   = 2,
-    AlreadyActive   = 3,
+    NotAdmin = 1,
+    LeaseNotFound = 2,
+    AlreadyActive = 3,
     InvalidDuration = 4,
-    NotInitialised  = 5,
+    NotInitialised = 5,
 }
 
 #[contract]
@@ -76,13 +76,15 @@ impl AccessLease {
         let lease = Lease {
             resource_id,
             buyer,
-            granted_at:       now,
-            expires_at:       now + duration_ledgers,
+            granted_at: now,
+            expires_at: now + duration_ledgers,
             duration_ledgers,
         };
 
         env.storage().persistent().set(&key, &lease);
-        env.storage().persistent().extend_ttl(&key, BUMP_THRESH, BUMP);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, BUMP_THRESH, BUMP);
         Ok(lease)
     }
 
@@ -107,7 +109,9 @@ impl AccessLease {
         lease.expires_at = base + extra_ledgers;
 
         env.storage().persistent().set(&key, &lease);
-        env.storage().persistent().extend_ttl(&key, BUMP_THRESH, BUMP);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, BUMP_THRESH, BUMP);
         Ok(lease)
     }
 
@@ -117,7 +121,7 @@ impl AccessLease {
         let key = DataKey::Lease(resource_id, buyer);
         match env.storage().persistent().get::<_, Lease>(&key) {
             Some(lease) => lease.expires_at > env.ledger().sequence(),
-            None        => false,
+            None => false,
         }
     }
 
@@ -152,10 +156,6 @@ impl AccessLease {
         Ok(())
     }
 }
-
-
-
-
 
 #[cfg(test)]
 mod tests {

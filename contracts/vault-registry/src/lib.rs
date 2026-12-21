@@ -272,4 +272,3 @@ impl VaultRegistry {
 pub(crate) const TTL_BUMP_AMOUNT: u32 = BUMP_AMOUNT;
 
 mod test;
-

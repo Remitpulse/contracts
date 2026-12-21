@@ -7,29 +7,29 @@
 
 use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Env, String};
 
-const DAY:         u32 = 17_280;           // ~5s/ledger
-const CYCLE:       u32 = 30 * DAY;         // 30-day billing cycle
-const BUMP:        u32 = 365 * DAY;        // 1-year TTL
+const DAY: u32 = 17_280; // ~5s/ledger
+const CYCLE: u32 = 30 * DAY; // 30-day billing cycle
+const BUMP: u32 = 365 * DAY; // 1-year TTL
 const BUMP_THRESH: u32 = BUMP - DAY;
 
 #[contracttype]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Plan {
-    pub plan_id:         String,
-    pub publisher:       Address,
-    pub price_per_cycle: i128,  // USDC stroops (7 decimal places)
-    pub active:          bool,
+    pub plan_id: String,
+    pub publisher: Address,
+    pub price_per_cycle: i128, // USDC stroops (7 decimal places)
+    pub active: bool,
 }
 
 #[contracttype]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Subscription {
-    pub plan_id:             String,
-    pub subscriber:          Address,
-    pub started_at:          u32,
-    pub current_period_end:  u32,
-    pub cancelled:           bool,
-    pub total_renewals:      u32,
+    pub plan_id: String,
+    pub subscriber: Address,
+    pub started_at: u32,
+    pub current_period_end: u32,
+    pub cancelled: bool,
+    pub total_renewals: u32,
 }
 
 #[contracttype]
@@ -43,13 +43,13 @@ pub enum DataKey {
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 #[repr(u32)]
 pub enum Error {
-    NotAdmin       = 1,
-    PlanNotFound   = 2,
-    PlanInactive   = 3,
-    AlreadySubbed  = 4,
-    SubNotFound    = 5,
-    Cancelled      = 6,
-    InvalidPrice   = 7,
+    NotAdmin = 1,
+    PlanNotFound = 2,
+    PlanInactive = 3,
+    AlreadySubbed = 4,
+    SubNotFound = 5,
+    Cancelled = 6,
+    InvalidPrice = 7,
     NotInitialised = 8,
 }
 
@@ -83,7 +83,9 @@ impl SubscriptionManager {
         };
         let key = DataKey::Plan(plan_id);
         env.storage().persistent().set(&key, &plan);
-        env.storage().persistent().extend_ttl(&key, BUMP_THRESH, BUMP);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, BUMP_THRESH, BUMP);
         Ok(plan)
     }
 
@@ -132,22 +134,20 @@ impl SubscriptionManager {
         let sub = Subscription {
             plan_id,
             subscriber,
-            started_at:          now,
-            current_period_end:  now + CYCLE,
-            cancelled:           false,
-            total_renewals:      0,
+            started_at: now,
+            current_period_end: now + CYCLE,
+            cancelled: false,
+            total_renewals: 0,
         };
         env.storage().persistent().set(&key, &sub);
-        env.storage().persistent().extend_ttl(&key, BUMP_THRESH, BUMP);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, BUMP_THRESH, BUMP);
         Ok(sub)
     }
 
     /// Admin renews a subscription by one billing cycle after payment.
-    pub fn renew(
-        env: Env,
-        plan_id: String,
-        subscriber: Address,
-    ) -> Result<Subscription, Error> {
+    pub fn renew(env: Env, plan_id: String, subscriber: Address) -> Result<Subscription, Error> {
         Self::require_admin(&env)?;
         let key = DataKey::Sub(plan_id.clone(), subscriber.clone());
         let mut sub: Subscription = env
@@ -166,7 +166,9 @@ impl SubscriptionManager {
         sub.total_renewals += 1;
 
         env.storage().persistent().set(&key, &sub);
-        env.storage().persistent().extend_ttl(&key, BUMP_THRESH, BUMP);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, BUMP_THRESH, BUMP);
         Ok(sub)
     }
 
@@ -190,7 +192,7 @@ impl SubscriptionManager {
         let key = DataKey::Sub(plan_id, subscriber);
         match env.storage().persistent().get::<_, Subscription>(&key) {
             Some(s) => !s.cancelled && s.current_period_end > env.ledger().sequence(),
-            None    => false,
+            None => false,
         }
     }
 
@@ -219,11 +221,6 @@ impl SubscriptionManager {
     }
 }
 
-
-
-
-
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -240,7 +237,6 @@ mod tests {
 
         let publisher = Address::generate(&env);
         let plan_id = String::from_str(&env, "plan_001");
-
 
         let plan = client.create_plan(&publisher, &plan_id, &10_000_000i128);
         assert_eq!(plan.price_per_cycle, 10_000_000i128);
