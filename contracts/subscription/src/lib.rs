@@ -51,6 +51,7 @@ pub enum Error {
     Cancelled = 6,
     InvalidPrice = 7,
     NotInitialised = 8,
+    PlanExists = 9,
 }
 
 #[contract]
@@ -82,6 +83,10 @@ impl SubscriptionManager {
             active: true,
         };
         let key = DataKey::Plan(plan_id);
+        // A plan ID belongs to whoever created it first.
+        if env.storage().persistent().has(&key) {
+            return Err(Error::PlanExists);
+        }
         env.storage().persistent().set(&key, &plan);
         env.storage()
             .persistent()
@@ -224,7 +229,10 @@ impl SubscriptionManager {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use soroban_sdk::{testutils::Address as _, Address, Env, String};
+    use soroban_sdk::{
+        testutils::{Address as _, Ledger as _},
+        Address, Env, String,
+    };
 
     #[test]
     fn test_create_plan() {
@@ -261,5 +269,87 @@ mod tests {
         assert!(!client.is_active(&plan_id, &subscriber));
         client.subscribe(&plan_id, &subscriber);
         assert!(client.is_active(&plan_id, &subscriber));
+    }
+
+    fn setup<'a>() -> (Env, SubscriptionManagerClient<'a>, Address, String) {
+        let env = Env::default();
+        env.mock_all_auths();
+        let admin = Address::generate(&env);
+        let id = env.register(SubscriptionManager, (&admin,));
+        let client = SubscriptionManagerClient::new(&env, &id);
+        let publisher = Address::generate(&env);
+        let plan_id = String::from_str(&env, "plan");
+        client.create_plan(&publisher, &plan_id, &1_000_000i128);
+        (env, client, publisher, plan_id)
+    }
+
+    #[test]
+    fn test_plan_id_cannot_be_taken_over() {
+        let (env, client, _, plan_id) = setup();
+        let attacker = Address::generate(&env);
+        assert_eq!(
+            client.try_create_plan(&attacker, &plan_id, &1i128),
+            Err(Ok(Error::PlanExists))
+        );
+    }
+
+    #[test]
+    fn test_price_must_be_positive() {
+        let (env, client, publisher, _) = setup();
+        let other = String::from_str(&env, "free");
+        assert_eq!(
+            client.try_create_plan(&publisher, &other, &0i128),
+            Err(Ok(Error::InvalidPrice))
+        );
+    }
+
+    #[test]
+    fn test_inactive_plan_rejects_subscribers() {
+        let (env, client, _, plan_id) = setup();
+        client.deactivate_plan(&plan_id);
+        let buyer = Address::generate(&env);
+        assert_eq!(
+            client.try_subscribe(&plan_id, &buyer),
+            Err(Ok(Error::PlanInactive))
+        );
+    }
+
+    #[test]
+    fn test_period_end_boundary() {
+        let (env, client, _, plan_id) = setup();
+        let buyer = Address::generate(&env);
+        let sub = client.subscribe(&plan_id, &buyer);
+        assert_eq!(
+            client.try_subscribe(&plan_id, &buyer),
+            Err(Ok(Error::AlreadySubbed))
+        );
+        env.ledger().set_sequence_number(sub.current_period_end - 1);
+        assert!(client.is_active(&plan_id, &buyer));
+        env.ledger().set_sequence_number(sub.current_period_end);
+        assert!(!client.is_active(&plan_id, &buyer));
+    }
+
+    #[test]
+    fn test_renew_and_cancel() {
+        let (env, client, _, plan_id) = setup();
+        let buyer = Address::generate(&env);
+        let first = client.subscribe(&plan_id, &buyer);
+        let renewed = client.renew(&plan_id, &buyer);
+        assert_eq!(renewed.current_period_end, first.current_period_end + CYCLE);
+        assert_eq!(renewed.total_renewals, 1);
+        client.cancel(&plan_id, &buyer);
+        assert!(!client.is_active(&plan_id, &buyer));
+        assert_eq!(
+            client.try_renew(&plan_id, &buyer),
+            Err(Ok(Error::Cancelled))
+        );
+    }
+
+    #[test]
+    fn test_subscribe_needs_admin_signature() {
+        let (env, client, _, plan_id) = setup();
+        env.set_auths(&[]);
+        let buyer = Address::generate(&env);
+        assert!(client.try_subscribe(&plan_id, &buyer).is_err());
     }
 }
