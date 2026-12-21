@@ -43,9 +43,8 @@ pub struct AccessLease;
 
 #[contractimpl]
 impl AccessLease {
-    /// Initialise the contract — set the admin wallet (backend platform wallet).
-    /// Must be called once immediately after deployment.
-    pub fn init(env: Env, admin: Address) {
+    /// Set the backend admin in the contract creation transaction.
+    pub fn __constructor(env: Env, admin: Address) {
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().extend_ttl(BUMP_THRESH, BUMP);
     }
@@ -166,7 +165,8 @@ mod tests {
     fn setup<'a>() -> (Env, AccessLeaseClient<'a>) {
         let env = Env::default();
         env.mock_all_auths();
-        let id = env.register(AccessLease, ());
+        let admin = Address::generate(&env);
+        let id = env.register(AccessLease, (&admin,));
         let client = AccessLeaseClient::new(&env, &id);
         (env, client)
     }
@@ -174,11 +174,9 @@ mod tests {
     #[test]
     fn test_grant_and_check_lease() {
         let (env, client) = setup();
-        let admin = Address::generate(&env);
         let buyer = Address::generate(&env);
         let resource_id = String::from_str(&env, "res_001");
 
-        client.init(&admin);
         assert!(!client.is_valid(&resource_id, &buyer));
 
         let lease = client.grant_lease(&resource_id, &buyer, &1000u32);
@@ -189,11 +187,9 @@ mod tests {
     #[test]
     fn test_revoke_lease() {
         let (env, client) = setup();
-        let admin = Address::generate(&env);
         let buyer = Address::generate(&env);
         let resource_id = String::from_str(&env, "res_001");
 
-        client.init(&admin);
         client.grant_lease(&resource_id, &buyer, &500u32);
         assert!(client.is_valid(&resource_id, &buyer));
 

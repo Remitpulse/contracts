@@ -58,8 +58,8 @@ pub struct SubscriptionManager;
 
 #[contractimpl]
 impl SubscriptionManager {
-    /// Initialise — set the admin wallet. Must be called once after deployment.
-    pub fn init(env: Env, admin: Address) {
+    /// Set the backend admin in the contract creation transaction.
+    pub fn __constructor(env: Env, admin: Address) {
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().extend_ttl(BUMP_THRESH, BUMP);
     }
@@ -234,14 +234,13 @@ mod tests {
         let env = Env::default();
         env.mock_all_auths();
 
-        let id = env.register(SubscriptionManager, ());
+        let admin = Address::generate(&env);
+        let id = env.register(SubscriptionManager, (&admin,));
         let client = SubscriptionManagerClient::new(&env, &id);
 
-        let admin = Address::generate(&env);
         let publisher = Address::generate(&env);
         let plan_id = String::from_str(&env, "plan_001");
 
-        client.init(&admin);
 
         let plan = client.create_plan(&publisher, &plan_id, &10_000_000i128);
         assert_eq!(plan.price_per_cycle, 10_000_000i128);
@@ -253,15 +252,14 @@ mod tests {
         let env = Env::default();
         env.mock_all_auths();
 
-        let id = env.register(SubscriptionManager, ());
+        let admin = Address::generate(&env);
+        let id = env.register(SubscriptionManager, (&admin,));
         let client = SubscriptionManagerClient::new(&env, &id);
 
-        let admin = Address::generate(&env);
         let publisher = Address::generate(&env);
         let subscriber = Address::generate(&env);
         let plan_id = String::from_str(&env, "plan_002");
 
-        client.init(&admin);
         client.create_plan(&publisher, &plan_id, &1_000_000i128);
 
         assert!(!client.is_active(&plan_id, &subscriber));

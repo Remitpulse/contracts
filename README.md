@@ -28,7 +28,7 @@ Time-limited on-chain access grants. The backend issues a `Lease` struct with a 
 
 | Function | Auth | Description |
 |---|---|---|
-| `init(admin)` | — | Set admin at deploy |
+| `__constructor(admin)` | — | Set admin at deploy |
 | `grant_lease(resource_id, buyer, duration_ledgers)` | Admin | Issue a timed lease |
 | `extend_lease(resource_id, buyer, extra_ledgers)` | Admin | Extend lease |
 | `is_valid(resource_id, buyer)` | None | Check active status |
@@ -43,7 +43,7 @@ Recurring 30-day subscription plans. Publishers define plans; the backend subscr
 
 | Function | Auth | Description |
 |---|---|---|
-| `init(admin)` | — | Set admin at deploy |
+| `__constructor(admin)` | — | Set admin at deploy |
 | `create_plan(publisher, plan_id, price_per_cycle)` | Publisher | Define a plan |
 | `deactivate_plan(plan_id)` | Publisher | Close plan to new subs |
 | `subscribe(plan_id, subscriber)` | Admin | Start subscription |
@@ -59,7 +59,7 @@ Recurring 30-day subscription plans. Publishers define plans; the backend subscr
 ```bash
 # Prerequisites
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-rustup target add wasm32-unknown-unknown
+rustup target add wasm32v1-none
 cargo install --locked soroban-cli
 
 # Clone
@@ -70,53 +70,32 @@ cd Remitpulse-contracts
 cargo test --workspace
 
 # Build WASM
-cargo build --target wasm32-unknown-unknown --release --workspace
-# Output: target/wasm32-unknown-unknown/release/*.wasm
+cargo build --target wasm32v1-none --release --workspace
+# Output: target/wasm32v1-none/release/*.wasm
 ```
 
-## Deploy to Stellar testnet
+## Deploy to Stellar Testnet
+
+Use the **Testnet Deploy** GitHub Actions workflow after the deployment changes
+are reviewed and merged to `main` and CI passes. Add two dedicated Stellar
+Testnet signing keys to the repository through the hidden prompts:
 
 ```bash
-# Ensure Soroban CLI is configured for testnet
-soroban network add testnet \
-  --rpc-url https://soroban-testnet.stellar.org \
-  --network-passphrase "Test SDF Network ; September 2015"
-
-# Fund your account
-soroban keys generate --global deployer
-soroban keys fund deployer --network testnet
-
-# Deploy vault-registry
-soroban contract deploy \
-  --wasm target/wasm32-unknown-unknown/release/vault_registry.wasm \
-  --source deployer \
-  --network testnet
-
-# Deploy access-lease
-soroban contract deploy \
-  --wasm target/wasm32-unknown-unknown/release/access_lease.wasm \
-  --source deployer \
-  --network testnet
-
-# Deploy subscription
-soroban contract deploy \
-  --wasm target/wasm32-unknown-unknown/release/subscription.wasm \
-  --source deployer \
-  --network testnet
+gh secret set DEPLOYER_SECRET --repo Remitpulse/contracts
+gh secret set BACKEND_SECRET --repo Remitpulse/contracts
 ```
 
-## CI/CD
+The workflow derives the public accounts, funds missing accounts with Testnet
+Friendbot, and deploys the three contracts. Access lease and subscription set
+the backend admin in their constructors. The run summary and
+`testnet-contract-ids` artifact contain the public contract IDs.
 
-```
-Push to feat/* ──► Cargo test + fmt + clippy
-                         │
-Merge to dev   ──► Tests + WASM build
-                         │
-Merge to main  ──► Tests + WASM build + deploy to Stellar testnet
+```bash
+gh workflow run testnet-deploy.yml --repo Remitpulse/contracts --ref main
 ```
 
-GitHub secrets required for auto-deploy:
-- `STELLAR_TESTNET_SECRET_KEY` — Stellar keypair with testnet XLM
+Pull requests to `main` run contract tests, Clippy, and a WASM build. Deployment
+is a separate manual workflow on `main`.
 
 ## Architecture
 

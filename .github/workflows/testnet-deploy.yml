@@ -1,143 +1,123 @@
 name: Testnet Deploy
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'contracts/**'
-      - '.github/workflows/testnet-deploy.yml'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: remitpulse-testnet-deploy
+  cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Build + Deploy + Init on Stellar Testnet
+    name: Build and deploy to Stellar Testnet
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
-    env:
-      DEPLOYER_SECRET:   ${{ secrets.DEPLOYER_SECRET }}
-      BACKEND_PUBLIC:    ${{ secrets.BACKEND_PUBLIC }}
-      BACKEND_SECRET:    ${{ secrets.BACKEND_SECRET }}
-      PUBLISHER1_PUBLIC: ${{ secrets.PUBLISHER1_PUBLIC }}
-      PUBLISHER2_PUBLIC: ${{ secrets.PUBLISHER2_PUBLIC }}
-
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Install Rust + wasm32
+      - name: Install Rust and WASM target
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: wasm32-unknown-unknown
+          targets: wasm32v1-none
 
-      - name: Cache Cargo
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+      - name: Build all contracts
+        run: cargo build --locked --release --workspace --target wasm32v1-none
 
       - name: Install Stellar CLI v27
         run: |
-          curl -sL \
+          curl --fail --silent --show-error --location \
             https://github.com/stellar/stellar-cli/releases/download/v27.0.0/stellar-cli-27.0.0-x86_64-unknown-linux-gnu.tar.gz \
             | tar xz -C /usr/local/bin
           stellar --version
 
-      - name: Configure testnet
+      - name: Configure Testnet and prepare the deployer
+        env:
+          DEPLOYER_SECRET: ${{ secrets.DEPLOYER_SECRET }}
+          BACKEND_SECRET: ${{ secrets.BACKEND_SECRET }}
+        shell: bash
         run: |
+          for name in DEPLOYER_SECRET BACKEND_SECRET; do
+            if [[ ! ${!name} =~ ^S[A-Z2-7]{55}$ ]]; then
+              echo "::error::$name is missing or is not a Stellar secret key."
+              exit 1
+            fi
+          done
+          STELLAR_CONFIG_HOME=$(mktemp -d "$RUNNER_TEMP/remitpulse-stellar.XXXXXX")
+          export STELLAR_CONFIG_HOME
+          printf 'STELLAR_CONFIG_HOME=%s\n' "$STELLAR_CONFIG_HOME" >> "$GITHUB_ENV"
           stellar network add testnet \
             --rpc-url https://soroban-testnet.stellar.org \
-            --network-passphrase "Test SDF Network ; September 2015" 2>/dev/null || true
-
-      - name: Fund accounts
-        run: |
-          DEPLOYER_PUB="GCJH6RF7EU7LRXZK3QPJD2XZ7ZL7GI67WUPVRWROJ6XDEJKHIKW7GFWX"
-          for ADDR in "$DEPLOYER_PUB" "$BACKEND_PUBLIC" "$PUBLISHER1_PUBLIC" "$PUBLISHER2_PUBLIC"; do
-            echo "Funding $ADDR"
-            curl -sf "https://friendbot.stellar.org?addr=${ADDR}" > /dev/null && echo "  ✅" || echo "  ⚠️"
+            --network-passphrase 'Test SDF Network ; September 2015'
+          STELLAR_SECRET_KEY="$DEPLOYER_SECRET" stellar keys add remitpulse-deployer >/dev/null 2>&1 || {
+            echo '::error::Could not load the Testnet deployer identity.'
+            exit 1
+          }
+          STELLAR_SECRET_KEY="$BACKEND_SECRET" stellar keys add remitpulse-backend >/dev/null 2>&1 || {
+            echo '::error::Could not load the Testnet backend identity.'
+            exit 1
+          }
+          deployer=$(stellar keys address remitpulse-deployer)
+          backend=$(stellar keys address remitpulse-backend)
+          rm -f "$STELLAR_CONFIG_HOME/identity/remitpulse-backend.toml"
+          for address in "$deployer" "$backend"; do
+            account_url="https://horizon-testnet.stellar.org/accounts/$address"
+            if ! curl -fsS "$account_url" >/dev/null; then
+              curl -fsS --get --data-urlencode "addr=$address" https://friendbot.stellar.org >/dev/null
+              curl -fsS --retry 4 --retry-all-errors "$account_url" >/dev/null
+            fi
           done
+          printf 'BACKEND_PUBLIC=%s\n' "$backend" >> "$GITHUB_ENV"
 
-      - name: Build all contracts
+      - name: Deploy contracts and record public IDs
+        shell: bash
         run: |
-          cargo build --target wasm32-unknown-unknown --release \
-            --package vault-registry \
-            --package access-lease \
-            --package subscription
-          ls -lh target/wasm32-unknown-unknown/release/*.wasm
-
-      - name: Deploy vault-registry
-        run: |
-          ID=$(stellar contract deploy \
-            --wasm target/wasm32-unknown-unknown/release/vault_registry.wasm \
-            --source-account "$DEPLOYER_SECRET" \
-            --network testnet --ignore-checks)
-          echo "VAULT_REGISTRY=$ID" >> $GITHUB_ENV
-          echo "::notice::vault-registry=$ID"
-
-      - name: Deploy access-lease
-        run: |
-          ID=$(stellar contract deploy \
-            --wasm target/wasm32-unknown-unknown/release/access_lease.wasm \
-            --source-account "$DEPLOYER_SECRET" \
-            --network testnet --ignore-checks)
-          echo "ACCESS_LEASE=$ID" >> $GITHUB_ENV
-          echo "::notice::access-lease=$ID"
-
-      - name: Deploy subscription
-        run: |
-          ID=$(stellar contract deploy \
-            --wasm target/wasm32-unknown-unknown/release/subscription.wasm \
-            --source-account "$DEPLOYER_SECRET" \
-            --network testnet --ignore-checks)
-          echo "SUBSCRIPTION=$ID" >> $GITHUB_ENV
-          echo "::notice::subscription=$ID"
-
-      - name: Init access-lease
-        run: |
-          stellar contract invoke \
-            --id "$ACCESS_LEASE" \
-            --source-account "$DEPLOYER_SECRET" \
-            --network testnet \
-            -- init --admin "$BACKEND_PUBLIC"
-
-      - name: Init subscription
-        run: |
-          stellar contract invoke \
-            --id "$SUBSCRIPTION" \
-            --source-account "$DEPLOYER_SECRET" \
-            --network testnet \
-            -- init --admin "$BACKEND_PUBLIC"
-
-      - name: Save + commit contract IDs
-        run: |
+          deploy() {
+            local wasm="$1"
+            shift
+            stellar contract deploy \
+              --wasm "target/wasm32v1-none/release/$wasm.wasm" \
+              --source-account remitpulse-deployer --network testnet "$@"
+          }
           mkdir -p deployed
-          cat > deployed/contract-ids.env << EOF
-          vault_registry=$VAULT_REGISTRY
-          access_lease=$ACCESS_LEASE
-          subscription=$SUBSCRIPTION
-          network=testnet
-          deployed_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          EOF
-          
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add deployed/contract-ids.env
-          git diff --cached --quiet || git commit -m "chore: deployed contract IDs [skip ci]"
-          git push
+          printf 'network=testnet\n' > deployed/contract-ids.env
+          vault=$(deploy vault_registry)
+          [[ "$vault" =~ ^C[A-Z2-7]{55}$ ]]
+          printf 'vault_registry=%s\n' "$vault" >> deployed/contract-ids.env
+          lease=$(deploy access_lease -- --admin "$BACKEND_PUBLIC")
+          [[ "$lease" =~ ^C[A-Z2-7]{55}$ ]]
+          printf 'access_lease=%s\n' "$lease" >> deployed/contract-ids.env
+          subscription=$(deploy subscription -- --admin "$BACKEND_PUBLIC")
+          [[ "$subscription" =~ ^C[A-Z2-7]{55}$ ]]
+          printf 'subscription=%s\n' "$subscription" >> deployed/contract-ids.env
+          {
+            echo '## Remitpulse Stellar Testnet deployment'
+            echo '| Contract | ID |'
+            echo '|---|---|'
+            printf '| Vault registry | `%s` |\n' "$vault"
+            printf '| Access lease | `%s` |\n' "$lease"
+            printf '| Subscription | `%s` |\n' "$subscription"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Job summary
+      - name: Upload public contract IDs
+        if: always() && hashFiles('deployed/contract-ids.env') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: testnet-contract-ids
+          path: deployed/contract-ids.env
+          if-no-files-found: error
+
+      - name: Remove temporary Stellar identities
+        if: always()
+        shell: bash
         run: |
-          cat deployed/contract-ids.env
-          echo "## ✅ Remitpulse Contracts on Stellar Testnet" >> $GITHUB_STEP_SUMMARY
-          echo "| Contract | ID |" >> $GITHUB_STEP_SUMMARY
-          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
-          echo "| vault-registry | \`$VAULT_REGISTRY\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| access-lease   | \`$ACCESS_LEASE\` |"   >> $GITHUB_STEP_SUMMARY
-          echo "| subscription   | \`$SUBSCRIPTION\` |"   >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "[View on Stellar Expert →](https://stellar.expert/explorer/testnet/contract/$VAULT_REGISTRY)" >> $GITHUB_STEP_SUMMARY
+          if [[ ${STELLAR_CONFIG_HOME:-} == "$RUNNER_TEMP"/remitpulse-stellar.* ]]; then
+            rm -f "$STELLAR_CONFIG_HOME/identity/remitpulse-deployer.toml" \
+              "$STELLAR_CONFIG_HOME/identity/remitpulse-backend.toml"
+          fi
