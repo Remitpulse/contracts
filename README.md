@@ -5,7 +5,8 @@
     <a href="https://github.com/Remitpulse/contracts/actions"><img src="https://github.com/Remitpulse/contracts/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/Soroban-v22-7D00FF" alt="Soroban v22">
     <img src="https://img.shields.io/badge/Rust-stable-orange" alt="Rust">
-    <img src="https://img.shields.io/badge/network-Stellar-blue" alt="Stellar">
+    <img src="https://img.shields.io/badge/Stellar-x402-7D00FF" alt="Stellar x402">
+    <img src="https://img.shields.io/badge/network-Testnet-blue" alt="Testnet">
     <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
   </p>
 </div>
