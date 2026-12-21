@@ -2,9 +2,9 @@
   <h1>⬡ Remitpulse — Contracts</h1>
   <p><strong>Soroban smart contracts on the Stellar network</strong></p>
   <p>
-    <a href="https://github.com/bolu26/Remitpulse-contracts/actions"><img src="https://github.com/bolu26/Remitpulse-contracts/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-    <img src="https://img.shields.io/badge/Soroban-v21-7D00FF" alt="Soroban v21">
-    <img src="https://img.shields.io/badge/Rust-1.78%2B-orange" alt="Rust">
+    <a href="https://github.com/Remitpulse/contracts/actions"><img src="https://github.com/Remitpulse/contracts/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+    <img src="https://img.shields.io/badge/Soroban-v22-7D00FF" alt="Soroban v22">
+    <img src="https://img.shields.io/badge/Rust-stable-orange" alt="Rust">
     <img src="https://img.shields.io/badge/network-Stellar-blue" alt="Stellar">
     <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
   </p>
@@ -60,11 +60,11 @@ Recurring 30-day subscription plans. Publishers define plans; the backend subscr
 # Prerequisites
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 rustup target add wasm32v1-none
-cargo install --locked soroban-cli
+cargo install --locked stellar-cli
 
 # Clone
-git clone https://github.com/bolu26/Remitpulse-contracts
-cd Remitpulse-contracts
+git clone https://github.com/Remitpulse/contracts
+cd contracts
 
 # Run tests
 cargo test --workspace
@@ -97,6 +97,14 @@ gh workflow run testnet-deploy.yml --repo Remitpulse/contracts --ref main
 Pull requests to `main` run contract tests, Clippy, and a WASM build. Deployment
 is a separate manual workflow on `main`.
 
+### Current Testnet contracts
+
+| Contract | ID |
+|---|---|
+| vault-registry | `CCWGENZYX6JDEUJJX4VBQCLLC2BRJO4MNXDQ7H6VNONCKHSUVP3R2PMV` |
+| access-lease | `CBJLTC6CO67ONAREIC7L7NRUEG4FFJ5X7F6JP226X2FFDEZDC6VFRXU4` |
+| subscription | `CCQXGNXDECJJ7PRLNFAAFDXBBWKMGN6C35W2WI7UZW4UZXH7FL2KT7RV` |
+
 ## Architecture
 
 ```
@@ -127,8 +135,12 @@ All persistent entries are bumped **90 days** on every write — actively manage
 
 | Repo | Description |
 |---|---|
-| [Remitpulse-frontend](https://github.com/bolu26/Remitpulse-frontend) | React UI |
-| [Remitpulse-backend](https://github.com/bolu26/Remitpulse-backend) | Express API |
+| [Remitpulse-frontend](https://github.com/Remitpulse/frontend) | React UI |
+| [Remitpulse-backend](https://github.com/Remitpulse/backend) | Express API |
+
+## Dependency advisories
+
+`osv-scanner.toml` lists seven accepted advisories. Each expires on 2027-03-21.
 
 ## License
 

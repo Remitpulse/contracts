@@ -5,10 +5,10 @@
 ```bash
 # Rust + wasm target
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-rustup target add wasm32-unknown-unknown
+rustup target add wasm32v1-none
 
 # Soroban CLI
-cargo install --locked soroban-cli
+cargo install --locked stellar-cli
 ```
 
 ## Development workflow
@@ -24,7 +24,7 @@ cargo fmt
 cargo clippy --workspace -- -D warnings
 
 # Build WASM (production)
-cargo build --target wasm32-unknown-unknown --release --workspace
+cargo build --target wasm32v1-none --release --workspace
 ```
 
 ## Adding a new contract
