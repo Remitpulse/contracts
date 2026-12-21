@@ -149,6 +149,7 @@ All persistent entries are bumped **90 days** on every write — actively manage
 |---|---|
 | [Remitpulse-frontend](https://github.com/Remitpulse/frontend) | React UI |
 | [Remitpulse-backend](https://github.com/Remitpulse/backend) | Express API |
+| [Remitpulse-deploy](https://github.com/Remitpulse/deploy) | Deployment runbook and scripts |
 
 ## Dependency advisories
 
