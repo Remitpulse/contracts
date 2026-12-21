@@ -163,7 +163,9 @@ To switch the apps at the same time, set on the backend `STELLAR_NETWORK=mainnet
 
 `osv-scanner.toml` lists seven accepted advisories. Each expires on 2027-03-21.
 
-## License
+## Attribution and license
 
-MIT © 2025 Remitpulse
+This repository builds on [AtriumMind’s contracts](https://github.com/AtriumMind/AtriumMind-contracts), credited to [bolu26](https://github.com/bolu26). The [Remitpulse import commit](https://github.com/Remitpulse/contracts/commit/fa3fdbfcc759d964a5afa604518dd6ec6d38e835) records the source replacement and rename. Later Remitpulse work includes the manual Testnet deployment workflow, published contract IDs, and evidence of the Vault Registry registration in the live app.
+
+AtriumMind’s README declares MIT and credits bolu26. The [LICENSE](./LICENSE) preserves that attribution alongside the existing Remitpulse notice.
 # Remitpulse Contracts — deployed on Stellar testnet
