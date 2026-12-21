@@ -160,7 +160,10 @@ impl AccessLease {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use soroban_sdk::{testutils::Address as _, Address, Env, String};
+    use soroban_sdk::{
+        testutils::{Address as _, Ledger as _},
+        Address, Env, String,
+    };
 
     fn setup<'a>() -> (Env, AccessLeaseClient<'a>) {
         let env = Env::default();
@@ -195,5 +198,51 @@ mod tests {
 
         client.revoke_lease(&resource_id, &buyer);
         assert!(!client.is_valid(&resource_id, &buyer));
+    }
+
+    fn leased<'a>() -> (Env, AccessLeaseClient<'a>, String, Address, Lease) {
+        let (env, client) = setup();
+        let buyer = Address::generate(&env);
+        let resource_id = String::from_str(&env, "res");
+        let lease = client.grant_lease(&resource_id, &buyer, &100u32);
+        (env, client, resource_id, buyer, lease)
+    }
+
+    #[test]
+    fn test_expiry_boundary_and_regrant() {
+        let (env, client, id, buyer, lease) = leased();
+        assert_eq!(
+            client.try_grant_lease(&id, &buyer, &100u32),
+            Err(Ok(Error::AlreadyActive))
+        );
+        env.ledger().set_sequence_number(lease.expires_at - 1);
+        assert!(client.is_valid(&id, &buyer));
+        env.ledger().set_sequence_number(lease.expires_at);
+        assert!(!client.is_valid(&id, &buyer));
+        client.grant_lease(&id, &buyer, &100u32);
+        assert!(client.is_valid(&id, &buyer));
+    }
+
+    #[test]
+    fn test_extend_adds_to_current_end() {
+        let (_env, client, id, buyer, lease) = leased();
+        let extended = client.extend_lease(&id, &buyer, &50u32);
+        assert_eq!(extended.expires_at, lease.expires_at + 50);
+    }
+
+    #[test]
+    fn test_invalid_requests() {
+        let (env, client, id, buyer, _) = leased();
+        let stranger = Address::generate(&env);
+        assert_eq!(
+            client.try_grant_lease(&id, &stranger, &0u32),
+            Err(Ok(Error::InvalidDuration))
+        );
+        assert_eq!(
+            client.try_revoke_lease(&id, &stranger),
+            Err(Ok(Error::LeaseNotFound))
+        );
+        env.set_auths(&[]);
+        assert!(client.try_revoke_lease(&id, &buyer).is_err());
     }
 }

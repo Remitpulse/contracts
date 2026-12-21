@@ -1,0 +1,89 @@
+name: Mainnet Deploy
+
+# Spends real XLM. Runs only by hand, from main, after typing the confirmation.
+# Needs, in the "mainnet" environment:
+#   secret   MAINNET_DEPLOYER_SECRET  funded account that pays for the deploy
+#   variable MAINNET_BACKEND_PUBLIC   backend wallet PUBLIC key (becomes admin)
+#   variable MAINNET_RPC_URL          Soroban RPC endpoint from a provider
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type DEPLOY MAINNET to continue'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: remitpulse-mainnet-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Stellar Mainnet
+    if: github.ref == 'refs/heads/main' && inputs.confirm == 'DEPLOY MAINNET'
+    runs-on: ubuntu-latest
+    environment: mainnet
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+
+      - name: Test
+        run: cargo test --locked --workspace
+
+      - name: Build
+        run: cargo build --locked --release --workspace --target wasm32v1-none
+
+      - name: Install Stellar CLI v27
+        run: |
+          curl --fail --silent --show-error --location \
+            https://github.com/stellar/stellar-cli/releases/download/v27.0.0/stellar-cli-27.0.0-x86_64-unknown-linux-gnu.tar.gz \
+            | tar xz -C /usr/local/bin
+
+      - name: Deploy contracts
+        env:
+          STELLAR_SECRET_KEY: ${{ secrets.MAINNET_DEPLOYER_SECRET }}
+          BACKEND_PUBLIC: ${{ vars.MAINNET_BACKEND_PUBLIC }}
+          STELLAR_RPC_URL: ${{ vars.MAINNET_RPC_URL }}
+          STELLAR_NETWORK_PASSPHRASE: Public Global Stellar Network ; September 2015
+        shell: bash
+        run: |
+          [[ $STELLAR_SECRET_KEY =~ ^S[A-Z2-7]{55}$ ]] || { echo "::error::MAINNET_DEPLOYER_SECRET is missing or invalid."; exit 1; }
+          [[ $BACKEND_PUBLIC =~ ^G[A-Z2-7]{55}$ ]] || { echo "::error::MAINNET_BACKEND_PUBLIC is missing or invalid."; exit 1; }
+          [[ -n $STELLAR_RPC_URL ]] || { echo "::error::MAINNET_RPC_URL is missing."; exit 1; }
+          # Keep the key in a temporary folder, as the testnet workflow does.
+          STELLAR_CONFIG_HOME=$(mktemp -d "$RUNNER_TEMP/remitpulse-stellar.XXXXXX")
+          export STELLAR_CONFIG_HOME
+          trap 'rm -rf "$STELLAR_CONFIG_HOME"' EXIT
+          stellar keys add remitpulse-deployer >/dev/null 2>&1 || { echo "::error::Could not load the deployer identity."; exit 1; }
+          unset STELLAR_SECRET_KEY
+          stellar network add mainnet --rpc-url "$STELLAR_RPC_URL" --network-passphrase "$STELLAR_NETWORK_PASSPHRASE"
+          deploy() {
+            local wasm="$1"
+            shift
+            stellar contract deploy --wasm "target/wasm32v1-none/release/$wasm.wasm" \
+              --source-account remitpulse-deployer --network mainnet "$@"
+          }
+          record() {
+            [[ $2 =~ ^C[A-Z2-7]{55}$ ]]
+            echo "$1=$2" | tee -a contract-ids.mainnet.env >> "$GITHUB_STEP_SUMMARY"
+          }
+          echo "network=mainnet" > contract-ids.mainnet.env
+          record vault_registry "$(deploy vault_registry)"
+          record access_lease "$(deploy access_lease -- --admin "$BACKEND_PUBLIC")"
+          record subscription "$(deploy subscription -- --admin "$BACKEND_PUBLIC")"
+
+      - name: Upload contract IDs
+        if: always() && hashFiles('contract-ids.mainnet.env') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: mainnet-contract-ids
+          path: contract-ids.mainnet.env

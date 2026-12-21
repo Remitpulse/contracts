@@ -143,6 +143,14 @@ All persistent entries are bumped **90 days** on every write — actively manage
 - The `admin` role is held by the backend's platform wallet — **not** a user wallet.
 - `is_valid` and `is_active` are fully permissionless — any frontend or smart contract can verify access without relying on Remitpulse's API.
 
+## Mainnet
+
+Not deployed. `mainnet-deploy.yml` is ready but spends real XLM; review the contracts and the accepted advisories first. None of the contracts can be upgraded in place.
+
+In **Settings → Environments**, create `mainnet`, require a reviewer, and add the secret and two variables listed at the top of the workflow. Use new wallets.
+
+To switch the apps at the same time, set on the backend `STELLAR_NETWORK=mainnet`, `NETWORK=stellar:pubnet`, `SOROBAN_RPC_URL`, the mainnet contract IDs, a mainnet `FACILITATOR_URL`, the mainnet USDC contract and new wallets, and on the frontend `VITE_STELLAR_NETWORK=mainnet`.
+
 ## Repo siblings
 
 | Repo | Description |
