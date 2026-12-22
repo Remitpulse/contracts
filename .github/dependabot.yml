@@ -4,6 +4,11 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # Major versions follow the Stellar protocol. Update them by hand, together
+      # with the Stellar CLI version in the workflows.
+      - dependency-name: "soroban-sdk"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

@@ -28,7 +28,7 @@ jobs:
     environment: mainnet
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -39,14 +39,17 @@ jobs:
       - name: Test
         run: cargo test --locked --workspace
 
-      - name: Build
-        run: cargo build --locked --release --workspace --target wasm32v1-none
-
-      - name: Install Stellar CLI v27
+      - name: Install Stellar CLI v30
         run: |
-          curl --fail --silent --show-error --location \
-            https://github.com/stellar/stellar-cli/releases/download/v27.0.0/stellar-cli-27.0.0-x86_64-unknown-linux-gnu.tar.gz \
-            | tar xz -C /usr/local/bin
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/stellar-cli.tar.gz" \
+            https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
+          echo "48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f  $RUNNER_TEMP/stellar-cli.tar.gz" | sha256sum --check
+          tar xzf "$RUNNER_TEMP/stellar-cli.tar.gz" -C /usr/local/bin
+          stellar --version
+
+      # soroban-sdk 30 can only be built by the matching Stellar CLI.
+      - name: Build
+        run: stellar contract build --locked
 
       - name: Deploy contracts
         env:

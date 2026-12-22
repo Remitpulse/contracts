@@ -3,7 +3,7 @@
   <p><strong>Soroban smart contracts on the Stellar network</strong></p>
   <p>
     <a href="https://github.com/Remitpulse/contracts/actions"><img src="https://github.com/Remitpulse/contracts/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-    <img src="https://img.shields.io/badge/Soroban-v22-7D00FF" alt="Soroban v22">
+    <img src="https://img.shields.io/badge/Soroban-v30-7D00FF" alt="Soroban v30">
     <img src="https://img.shields.io/badge/Rust-stable-orange" alt="Rust">
     <img src="https://img.shields.io/badge/Stellar-x402-7D00FF" alt="Stellar x402">
     <img src="https://img.shields.io/badge/network-Testnet-blue" alt="Testnet">
@@ -73,7 +73,7 @@ Recurring 30-day subscription plans. Publishers define plans; the backend subscr
 # Prerequisites
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 rustup target add wasm32v1-none
-cargo install --locked stellar-cli
+cargo install --locked stellar-cli@30.0.1
 
 # Clone
 git clone https://github.com/Remitpulse/contracts
@@ -83,7 +83,7 @@ cd contracts
 cargo test --workspace
 
 # Build WASM
-cargo build --target wasm32v1-none --release --workspace
+stellar contract build --locked
 # Output: target/wasm32v1-none/release/*.wasm
 ```
 
