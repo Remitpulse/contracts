@@ -146,11 +146,11 @@ All persistent entries are bumped **90 days** on every write — actively manage
 
 ## Mainnet
 
-Not deployed. `mainnet-deploy.yml` is ready but spends real XLM; review the contracts and the accepted advisories first. None of the contracts can be upgraded in place.
+The Mainnet workflow spends real XLM. Complete an independent review of the contracts and payment integration before approving the release commit. The deployed contracts have no in-place upgrade entry point.
 
-In **Settings → Environments**, create `mainnet`, require a reviewer, and add the secret and two variables listed at the top of the workflow. Use new wallets.
+In **Settings → Environments → mainnet**, configure a reviewer and add `MAINNET_DEPLOYER_SECRET` and `MAINNET_RPC_URL` as environment secrets. Add `MAINNET_BACKEND_PUBLIC` and `MAINNET_APPROVED_COMMIT` as environment variables. The approved commit must be the full SHA of the release reviewed for deployment.
 
-To switch the apps at the same time, set on the backend `STELLAR_NETWORK=mainnet`, `NETWORK=stellar:pubnet`, `SOROBAN_RPC_URL`, the mainnet contract IDs, a mainnet `FACILITATOR_URL`, the mainnet USDC contract and new wallets, and on the frontend `VITE_STELLAR_NETWORK=mainnet`.
+Use separate Mainnet wallets, database, backend, and frontend. Set the backend to `STELLAR_NETWORK=mainnet`, `NETWORK=stellar:pubnet`, a Mainnet RPC and facilitator, and the new registry ID and USDC configuration. Set the separate frontend to `VITE_STELLAR_NETWORK=mainnet` and point it at the Mainnet backend. Keep credentialed RPC URLs and secrets on the server.
 
 ## Repo siblings
 
